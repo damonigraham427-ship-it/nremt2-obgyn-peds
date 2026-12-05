@@ -12,11 +12,13 @@ nav a{margin-right:16px;color:#0969da;text-decoration:none}
 nav a:hover{text-decoration:underline}
 .count{color:#555;font-size:14px;margin-top:8px}
 main{max-width:900px;margin:0 auto;padding:16px 20px 40px}
-.entry{display:flex;gap:10px;padding:7px 4px;border-bottom:1px solid #e5e5e5;font-size:15px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.entry.expanded{white-space:normal}
-.num{flex:0 0 3ch;text-align:right;color:#666;font-weight:600}
-.text{overflow:hidden;text-overflow:ellipsis}
-.entry.expanded .text{overflow:visible;text-overflow:clip}
+.q{padding:16px 4px;border-bottom:1px solid #e5e5e5;font-size:15px;line-height:1.45}
+.q p{margin:0 0 8px}
+.q ul{margin:0 0 8px;padding-left:24px}
+.q li{margin:2px 0}
+details{margin-top:4px}
+summary{cursor:pointer;color:#0969da;font-weight:600}
+details p{margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -29,34 +31,47 @@ main{max-width:900px;margin:0 auto;padding:16px 20px 40px}
 </nav>
 <div class="count" id="count">Loading...</div>
 </header>
-<main id="entries" aria-live="polite"></main>
+<main id="list" aria-live="polite"></main>
 <script>
 var base=location.pathname.replace(/\/index\.html\/?$/,'').replace(/\/$/,'');
-var urls=[base+'/data.md','data.md','/nremt2-obgyn-peds/data.md'];
-function fetchData(i){
-  if(i>=urls.length) return Promise.reject(new Error('Could not load data.md'));
-  return fetch(urls[i]).then(function(r){ if(!r.ok) return fetchData(i+1); return r.text(); });
+var urls=[base+'/questions.md','questions.md','/nremt2-obgyn-peds/questions.md'];
+function fetchQuestions(i){
+if(i>=urls.length) return Promise.reject(new Error('Could not load questions.md'));
+return fetch(urls[i]).then(function(r){if(!r.ok) return fetchQuestions(i+1); return r.text();});
 }
-fetchData(0).then(function(text){
-  var list=document.getElementById('entries');
-  var lines=text.split(/\r?\n/);
-  var n=0;
-  for(var i=0;i<lines.length;i++){
-    var m=lines[i].match(/^(\d+)\.\s+(.*)$/);
-    if(!m) continue;
-    n++;
-    var row=document.createElement('div');
-    row.className='entry';
-    var num=document.createElement('span'); num.className='num'; num.textContent=m[1]+'.';
-    var body=document.createElement('span'); body.className='text'; body.textContent=m[2];
-    row.appendChild(num); row.appendChild(body);
-    row.title=m[1]+'. '+m[2];
-    row.addEventListener('click',function(){this.classList.toggle('expanded');});
-    list.appendChild(row);
-  }
-  document.getElementById('count').textContent=n+' entries';
+fetchQuestions(0).then(function(text){
+var list=document.getElementById('list');
+var blocks=text.split(/\r?\n\s*\r?\n/);
+var n=0;
+blocks.forEach(function(block){
+var lines=block.split(/\r?\n/).map(function(l){return l.trim();}).filter(function(l){return l.length;});
+if(!lines.length||!/^Q\d+\./.test(lines[0])) return;
+var stem=[];var choices=[];var answer='';var point='';
+lines.forEach(function(line){
+var cm=line.match(/^([A-E])\.\s+(.*)$/);
+var am=line.match(/^Answer:\s*(.*)$/);
+var pm=line.match(/^Point:\s*(.*)$/);
+if(cm) choices.push(cm[1]+'. '+cm[2]);
+else if(am) answer=am[1];
+else if(pm) point=pm[1];
+else stem.push(line);
+});
+n++;
+var article=document.createElement('article');article.className='q';
+var stemP=document.createElement('p');var strong=document.createElement('strong');strong.textContent=stem.join(' ');stemP.appendChild(strong);article.appendChild(stemP);
+var ul=document.createElement('ul');
+choices.forEach(function(c){var li=document.createElement('li');li.textContent=c;ul.appendChild(li);});
+article.appendChild(ul);
+var details=document.createElement('details');
+var summary=document.createElement('summary');summary.textContent='Answer';details.appendChild(summary);
+var answerP=document.createElement('p');answerP.textContent='Answer: '+answer;details.appendChild(answerP);
+if(point){var pointP=document.createElement('p');pointP.textContent='Point: '+point;details.appendChild(pointP);}
+article.appendChild(details);
+list.appendChild(article);
+});
+document.getElementById('count').textContent=n+' questions';
 }).catch(function(){
-  document.getElementById('count').textContent='Could not load data.md.';
+document.getElementById('count').textContent='Could not load questions.md.';
 });
 </script>
 </body>
