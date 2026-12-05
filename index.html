@@ -47,6 +47,7 @@ var STATE_KEY='nremt2-state-v1';
 var state={questions:{},scrollY:0};
 try{var saved=JSON.parse(localStorage.getItem(STATE_KEY)||'null');if(saved&&typeof saved==='object'){state=saved;if(!state.questions||typeof state.questions!=='object')state.questions={};if(typeof state.scrollY!=='number')state.scrollY=0;}}catch(e){state={questions:{},scrollY:0};}
 function saveState(){try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}catch(e){}}
+if(/(?:^|[?&])reset=1(?:&|$)/.test(location.search)){state={questions:{},scrollY:0};saveState();}
 function getSaved(id){var s=state.questions[String(id)];if(!s||typeof s!=='object')return{picked:[],judged:false,correct:false};if(!Array.isArray(s.picked))s.picked=[];return s;}
 function setSaved(id,picked,judged,correct){state.questions[String(id)]={picked:picked.slice(),judged:!!judged,correct:!!correct};saveState();}
 if('scrollRestoration' in history){try{history.scrollRestoration='manual';}catch(e){}}
