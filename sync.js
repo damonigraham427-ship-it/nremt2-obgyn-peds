@@ -28,7 +28,7 @@
 (function () {
 'use strict';
 var LOCAL_KEY = 'nremt2-state-v2-obgyn-peds';
-var CLOUD_KEY = 'nremt2:obgyn-peds';
+var CLOUD_KEY = 'nremt2:obgyn-peds'; // Comments sync under cloud key 'nremt2:obgyn-peds-comments'; per-entry merge, larger ts wins. var COMMENTS_LOCAL_KEY = 'nremt2-comments-obgyn-peds'; var COMMENTS_CLOUD_KEY = 'nremt2:obgyn-peds-comments'; function readLocalComments(){try{return JSON.parse(localStorage.getItem(COMMENTS_LOCAL_KEY))||{};}catch(e){return{};}} function commentTs(e){if(!e||typeof e!=='object')return 0;return typeof e.ts==='number'?e.ts:0;} function betterComment(mine,theirs){if(!theirs)return mine;if(!mine)return theirs;return commentTs(theirs)>=commentTs(mine)?theirs:mine;} function mergeComments(mine,theirs){var out={};if(mine)Object.keys(mine).forEach(function(k){out[k]=mine[k];});if(theirs)Object.keys(theirs).forEach(function(k){out[k]=betterComment(out[k],theirs[k]);});return out;} function sameComments(a,b){return JSON.stringify(a||{})===JSON.stringify(b||{});} function pushMergedComments(mergedComments){if(!user||!db)return;var data={updatedAt:new Date(),state:{}};data.state[COMMENTS_CLOUD_KEY]=mergedComments;return db.collection('users').doc(user.uid).set(data,{merge:true}).catch(function(){});}
 var FIREBASE_CONFIG = {
 apiKey: 'AIzaSyBzbTvEvQqGYWPMu8EPQr4SPk_rWZhvsEA',
 authDomain: 'exams-sync.firebaseapp.com',
@@ -129,7 +129,7 @@ function pushCloud() {
 if (!user || !db) return;
 var state = readLocal();
 var data = { updatedAt: Date.now(), state: {} };
-data.state[CLOUD_KEY] = state;
+data.state[CLOUD_KEY] = state; data.state[COMMENTS_CLOUD_KEY] = readLocalComments();
 setStatus('Saving\u2026');
 db.collection('users').doc(user.uid).set(data, { merge: true }).then(function () {
 setStatus(syncedLabel());
@@ -159,7 +159,7 @@ schedulePush();
 return;
 }
 var remoteAll = (snap.data() || {}).state || {};
-var remote = remoteAll[CLOUD_KEY];
+var remote = remoteAll[CLOUD_KEY]; var remoteComments = remoteAll[COMMENTS_CLOUD_KEY] || {}; if (!remoteComments || typeof remoteComments !== 'object') remoteComments = {}; var localComments = readLocalComments(); var mergedComments = mergeComments(localComments, remoteComments); var changedCommentsLocal = !sameComments(mergedComments, localComments); var changedCommentsRemote = !sameComments(mergedComments, remoteComments);
 if (!remote || typeof remote !== 'object') {
 setStatus(syncedLabel());
 schedulePush();
@@ -169,15 +169,15 @@ var local = readLocal();
 var merged = mergeStates(local, remote);
 var changedLocal = !sameState(merged, local);
 var changedRemote = !sameState(merged, remote);
-if (changedLocal) {
-nativeSetItem(LOCAL_KEY, JSON.stringify(merged));
+if (changedLocal || changedCommentsLocal) {
+nativeSetItem(LOCAL_KEY, JSON.stringify(merged)); if (changedCommentsLocal) nativeSetItem(COMMENTS_LOCAL_KEY, JSON.stringify(mergedComments));
 if (!reloadDone && localWrites === 0) {
 reloadDone = true;
 location.reload();
 return;
 }
 }
-if (changedRemote) pushMerged(merged);
+if (changedRemote) pushMerged(merged); if (changedCommentsRemote) pushMergedComments(mergedComments);
 else setStatus(syncedLabel());
 }).catch(function () {
 setStatus('Sync error \u2014 will retry');
@@ -186,8 +186,8 @@ setStatus('Sync error \u2014 will retry');
 
 localStorage.setItem = function (key, value) {
 nativeSetItem(key, value);
-if (key === LOCAL_KEY) {
-localWrites++;
+if (key === LOCAL_KEY || key === COMMENTS_LOCAL_KEY) {
+localWrites++; if (key === COMMENTS_LOCAL_KEY) { var storedComments = {}; try { storedComments = JSON.parse(value) || {}; } catch (e) { storedComments = {}; } pushMergedComments(mergeComments(readLocalComments(), storedComments)); }
 schedulePush();
 }
 };
